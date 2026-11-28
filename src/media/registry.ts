@@ -49,9 +49,10 @@ function kindFromFile(file: File): AssetKind | null {
   if (file.type.startsWith('image/')) return 'image';
   if (file.type.startsWith('audio/')) return 'audio';
   const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
-  if (['mp4', 'webm', 'mov', 'mkv'].includes(ext)) return 'video';
-  if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif'].includes(ext)) return 'image';
+  if (['mp4', 'webm', 'mov', 'mkv', 'm4v'].includes(ext)) return 'video';
+  if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'heic', 'heif'].includes(ext)) return 'image';
   if (['mp3', 'wav', 'ogg', 'm4a', 'aac', 'flac'].includes(ext)) return 'audio';
+  if (!file.type) return 'image';
   return null;
 }
 

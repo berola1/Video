@@ -25,7 +25,13 @@ export function MediaLibrary(): React.ReactElement {
       const meta = await loadAssetMeta(file);
       if (meta) metas.push(meta);
     }
-    if (metas.length) dispatch({ type: 'add-assets', assets: metas });
+    if (metas.length) {
+      dispatch({ type: 'add-assets', assets: metas });
+    } else {
+      alert(
+        'Die ausgewählten Dateien konnten nicht gelesen werden. Unterstützt: JPG, PNG, GIF, WebP, HEIC, MP4/MOV, MP3/WAV.'
+      );
+    }
     setLoading(false);
   };
 
