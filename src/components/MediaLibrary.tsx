@@ -102,6 +102,16 @@ export function MediaLibrary(): React.ReactElement {
                 {KIND_LABEL[asset.kind]} · {formatTime(asset.duration)}
               </span>
             </div>
+            <button
+              className="asset-add"
+              onClick={(e) => {
+                e.stopPropagation();
+                quickAdd(asset);
+              }}
+              title="Zur Timeline hinzufügen"
+            >
+              +
+            </button>
           </div>
         ))}
       </div>
