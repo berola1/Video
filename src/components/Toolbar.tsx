@@ -39,7 +39,8 @@ export function Toolbar(): React.ReactElement {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `clipstudio-export-${Date.now()}.${kind}`;
+      const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
+      a.download = `clipstudio-export-${Date.now()}.${ext}`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
     } catch (err) {

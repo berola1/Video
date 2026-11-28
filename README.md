@@ -27,6 +27,21 @@ npm run build    # Typecheck + Produktions-Build
 npm run preview  # Build lokal testen
 ```
 
+## Auf dem iPhone nutzen
+
+1. **Deployment**: Der Workflow `.github/workflows/deploy.yml` baut bei jedem Push auf `main` automatisch und veröffentlicht nach GitHub Pages (`https://berola1.github.io/Video/`). Voraussetzung: einmalig *Settings → Pages → Source: GitHub Actions*.
+2. **Als App installieren (PWA)**: Seite in Safari öffnen → Teilen-Menü → **„Zum Home-Bildschirm“**. ClipStudio startet danach mit eigenem Icon im Vollbild und ist offline nutzbar (Service Worker).
+3. **Fotos importieren**: Über **„+ Medien importieren“** öffnet sich der iOS-Foto-Picker — Bilder und Videos lassen sich direkt aus der Mediathek wählen.
+4. **Export auf iOS**: Safari/Chrome auf iOS unterstützen WebCodecs nicht; der WebM-Export nutzt dort automatisch Safaris MediaRecorder und liefert dann ebenfalls **MP4**.
+
+> Lokal im WLAN testen: `npm run dev -- --host` und die angezeigte Netzwerk-URL in Safari öffnen (ohne HTTPS sind dort nur die Export-Buttons eingeschränkt).
+
+## PWA & Assets
+
+- `public/manifest.webmanifest`: App-Name, Icons, Standalone-Modus
+- `public/sw.js`: Service Worker (Cache-First für App-Shell und Assets)
+- Icons werden mit `node tools/gen-icons.mjs` neu generiert
+
 ## Technik
 
 - Vite + React 18 + TypeScript; `mp4-muxer` nur für den MP4-Export

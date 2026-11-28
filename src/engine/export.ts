@@ -33,9 +33,13 @@ export async function exportTimeline(
   }
   for (const track of dest.stream.getAudioTracks()) stream.addTrack(track);
 
-  const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find(
-    (m) => MediaRecorder.isTypeSupported(m)
-  );
+  const mime = [
+    'video/mp4;codecs=avc1.4d002a,mp4a.40.2',
+    'video/mp4',
+    'video/webm;codecs=vp9,opus',
+    'video/webm;codecs=vp8,opus',
+    'video/webm',
+  ].find((m) => MediaRecorder.isTypeSupported(m));
   if (!mime) throw new Error('MediaRecorder wird von diesem Browser nicht unterstützt.');
   const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8_000_000 });
   const chunks: Blob[] = [];
@@ -46,6 +50,7 @@ export async function exportTimeline(
     recorder.onstop = () => resolve();
   });
   recorder.start(200);
+  const mimeType = recorder.mimeType;
 
   const t0 = performance.now();
   await new Promise<void>((resolve) => {
@@ -68,5 +73,5 @@ export async function exportTimeline(
   recorder.stop();
   await stopped;
   for (const track of stream.getTracks()) track.stop();
-  return new Blob(chunks, { type: 'video/webm' });
+  return new Blob(chunks, { type: mimeType || 'video/webm' });
 }
