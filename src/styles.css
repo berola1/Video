@@ -770,3 +770,12 @@ body {
     height: 20px;
   }
 }
+
+.import-log {
+  font-size: 10px;
+  color: var(--muted);
+  line-height: 1.5;
+  word-break: break-all;
+  max-height: 90px;
+  overflow-y: auto;
+}

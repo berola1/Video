@@ -16,22 +16,24 @@ export function MediaLibrary(): React.ReactElement {
   const { state, dispatch } = useEditor();
   const inputRef = useRef<HTMLInputElement>(null);
   const [loading, setLoading] = useState(false);
+  const [log, setLog] = useState<string[]>([]);
 
   const importFiles = async (files: FileList | null) => {
     if (!files || !files.length) return;
     setLoading(true);
     const metas: AssetMeta[] = [];
+    const msgs: string[] = [];
     for (const file of Array.from(files)) {
-      const meta = await loadAssetMeta(file);
-      if (meta) metas.push(meta);
+      try {
+        const meta = await loadAssetMeta(file);
+        metas.push(meta);
+        msgs.unshift(`✓ ${file.name} (${meta.kind})`);
+      } catch (err) {
+        msgs.unshift(`✗ ${file.name}: ${err instanceof Error ? err.message : 'Fehler'}`);
+      }
     }
-    if (metas.length) {
-      dispatch({ type: 'add-assets', assets: metas });
-    } else {
-      alert(
-        'Die ausgewählten Dateien konnten nicht gelesen werden. Unterstützt: JPG, PNG, GIF, WebP, HEIC, MP4/MOV, MP3/WAV.'
-      );
-    }
+    setLog((prev) => [...msgs, ...prev].slice(0, 8));
+    if (metas.length) dispatch({ type: 'add-assets', assets: metas });
     setLoading(false);
   };
 
@@ -79,6 +81,13 @@ export function MediaLibrary(): React.ReactElement {
       <button className="btn primary full" onClick={() => inputRef.current?.click()} disabled={loading}>
         {loading ? 'Lade…' : '+ Medien importieren'}
       </button>
+      {log.length > 0 && (
+        <div className="import-log">
+          {log.map((line, i) => (
+            <div key={i}>{line}</div>
+          ))}
+        </div>
+      )}
       <div className="asset-list">
         {state.assets.length === 0 && (
           <div className="empty-hint">Noch keine Medien. Importiere Videos, Bilder oder Musik.</div>
