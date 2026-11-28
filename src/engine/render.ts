@@ -14,7 +14,7 @@ export function filterToCss(f: FilterSettings): string {
   return parts.join(' ');
 }
 
-function edgeAlpha(clip: Clip, time: number): number {
+export function fadeFactor(clip: Clip, time: number): number {
   let alpha = 1;
   if (clip.fadeIn) alpha = Math.min(alpha, Math.min(1, (time - clip.start) / FADE_DURATION));
   const end = clip.start + clip.duration;
@@ -22,11 +22,12 @@ function edgeAlpha(clip: Clip, time: number): number {
   return Math.max(0, alpha);
 }
 
-function drawCover(
+function drawTransformed(
   ctx: CanvasRenderingContext2D,
   src: CanvasImageSource,
   sw: number,
   sh: number,
+  clip: MediaClip,
   alpha: number,
   filter: string
 ): void {
@@ -34,33 +35,60 @@ function drawCover(
   const scale = Math.max(PROJECT_WIDTH / sw, PROJECT_HEIGHT / sh);
   const dw = sw * scale;
   const dh = sh * scale;
+  const s = clip.scale ?? 1;
+  ctx.save();
   ctx.globalAlpha = alpha;
   ctx.filter = filter;
-  ctx.drawImage(src, (PROJECT_WIDTH - dw) / 2, (PROJECT_HEIGHT - dh) / 2, dw, dh);
-  ctx.globalAlpha = 1;
-  ctx.filter = 'none';
+  ctx.translate(PROJECT_WIDTH / 2, PROJECT_HEIGHT / 2);
+  if (clip.rotate) ctx.rotate((clip.rotate * Math.PI) / 180);
+  ctx.scale(s * (clip.flipH ? -1 : 1), s * (clip.flipV ? -1 : 1));
+  ctx.drawImage(src, -dw / 2, -dh / 2, dw, dh);
+  ctx.restore();
 }
 
 function drawMedia(ctx: CanvasRenderingContext2D, clip: MediaClip, time: number): void {
   const el = getEl(clip.assetId);
   if (!el) return;
+  const alpha = fadeFactor(clip, time);
+  const filter = filterToCss(clip.filter);
   if (clip.type === 'image') {
     const img = el as HTMLImageElement;
     if (!img.complete) return;
-    drawCover(ctx, img, img.naturalWidth, img.naturalHeight, edgeAlpha(clip, time), filterToCss(clip.filter));
+    drawTransformed(ctx, img, img.naturalWidth, img.naturalHeight, clip, alpha, filter);
     return;
   }
   const v = el as HTMLVideoElement;
   if (!v.videoWidth) return;
-  drawCover(ctx, v, v.videoWidth, v.videoHeight, edgeAlpha(clip, time), filterToCss(clip.filter));
+  drawTransformed(ctx, v, v.videoWidth, v.videoHeight, clip, alpha, filter);
 }
 
 function textStyle(clip: TextClip, time: number): { alpha: number; dy: number } {
   const t = time - clip.start;
   const ramp = Math.min(Math.min(1, t / 0.4), Math.min(1, (clip.duration - t) / 0.4));
-  if (clip.animation === 'none') return { alpha: edgeAlpha(clip, time), dy: 0 };
-  if (clip.animation === 'fade') return { alpha: edgeAlpha(clip, time) * ramp, dy: 0 };
-  return { alpha: edgeAlpha(clip, time) * ramp, dy: (1 - ramp) * 40 };
+  if (clip.animation === 'none') return { alpha: fadeFactor(clip, time), dy: 0 };
+  if (clip.animation === 'fade') return { alpha: fadeFactor(clip, time) * ramp, dy: 0 };
+  return { alpha: fadeFactor(clip, time) * ramp, dy: (1 - ramp) * 40 };
+}
+
+function roundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+): void {
+  ctx.beginPath();
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(x, y, w, h, r);
+  } else {
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+  }
+  ctx.closePath();
 }
 
 function drawText(ctx: CanvasRenderingContext2D, clip: TextClip, time: number): void {
@@ -72,8 +100,24 @@ function drawText(ctx: CanvasRenderingContext2D, clip: TextClip, time: number): 
   ctx.font = `700 ${clip.fontSize * scale}px Inter, "Segoe UI", sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.shadowColor = 'rgba(0,0,0,0.6)';
-  ctx.shadowBlur = 8;
+  if (clip.bg && clip.bg !== 'transparent') {
+    const metrics = ctx.measureText(clip.text || ' ');
+    const padX = 16 * scale;
+    const padY = 10 * scale;
+    ctx.fillStyle = clip.bg;
+    roundRect(
+      ctx,
+      clip.x * PROJECT_WIDTH - metrics.width / 2 - padX,
+      clip.y * PROJECT_HEIGHT + dy - clip.fontSize * scale * 0.65 - padY,
+      metrics.width + padX * 2,
+      clip.fontSize * scale * 1.3 + padY * 2,
+      10 * scale
+    );
+    ctx.fill();
+  } else {
+    ctx.shadowColor = 'rgba(0,0,0,0.6)';
+    ctx.shadowBlur = 8;
+  }
   ctx.fillStyle = clip.color;
   ctx.fillText(clip.text, clip.x * PROJECT_WIDTH, clip.y * PROJECT_HEIGHT + dy, PROJECT_WIDTH * 0.92);
   ctx.restore();
@@ -109,7 +153,7 @@ export function syncMedia(clips: Clip[], time: number, playing: boolean): void {
     const local = (time - clip.start) * clip.speed + clip.offset;
     const target = Math.min(Math.max(local, 0), Math.max(el.duration - 0.05, 0));
     if (Math.abs(el.playbackRate - clip.speed) > 0.01) el.playbackRate = clip.speed;
-    el.volume = Math.min(1, Math.max(0, clip.volume));
+    el.volume = Math.min(1, Math.max(0, clip.volume * fadeFactor(clip, time)));
     if (playing) {
       if (el.paused) {
         el.currentTime = target;

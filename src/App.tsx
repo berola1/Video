@@ -24,6 +24,17 @@ function KeyboardShortcuts(): React.ReactElement | null {
         if (s.selectedId) dispatch({ type: 'split-clip', id: s.selectedId, time: timeRef.current });
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
         if (s.selectedId) dispatch({ type: 'delete-clip', id: s.selectedId });
+      } else if (e.key === 'ArrowLeft') {
+        timeRef.current = Math.max(0, timeRef.current - (e.shiftKey ? 1 : 1 / 30));
+      } else if (e.key === 'ArrowRight') {
+        timeRef.current = timeRef.current + (e.shiftKey ? 1 : 1 / 30);
+      } else if (e.key === 'Home') {
+        timeRef.current = 0;
+      } else if (e.key === 'End') {
+        timeRef.current = projectDuration(s.clips);
+      } else if ((e.ctrlKey || e.metaKey) && e.key === 'd') {
+        e.preventDefault();
+        if (s.selectedId) dispatch({ type: 'duplicate-clip', id: s.selectedId });
       } else if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) {
         e.preventDefault();
         dispatch({ type: e.shiftKey ? 'redo' : 'undo' });

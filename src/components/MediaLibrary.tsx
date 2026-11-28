@@ -1,7 +1,10 @@
 import { useRef, useState } from 'react';
 import { loadAssetMeta } from '../media/registry';
-import { makeMediaClip, useEditor } from '../store';
+import { generateMusicAsset, MUSIC_PRESETS } from '../media/music';
+import { makeMediaClip, makeTextClip, useEditor } from '../store';
 import { AssetMeta, formatTime } from '../types';
+
+const STICKERS = ['😀', '😂', '😍', '🥳', '🤯', '👍', '🙌', '🔥', '💯', '🎉', '❤️', '⭐', '✨', '🎵', '👀', '💀'];
 
 const KIND_LABEL: Record<string, string> = {
   video: 'Video',
@@ -24,6 +27,23 @@ export function MediaLibrary(): React.ReactElement {
     }
     if (metas.length) dispatch({ type: 'add-assets', assets: metas });
     setLoading(false);
+  };
+
+  const [generating, setGenerating] = useState<string | null>(null);
+
+  const addMusic = async (presetId: string) => {
+    setGenerating(presetId);
+    const asset = await generateMusicAsset(presetId);
+    if (asset) dispatch({ type: 'add-assets', assets: [asset] });
+    setGenerating(null);
+  };
+
+  const addSticker = (emoji: string) => {
+    const clip = makeTextClip('track-text', 0);
+    dispatch({
+      type: 'add-clip',
+      clip: { ...clip, text: emoji, fontSize: 110, animation: 'slide-up' },
+    });
   };
 
   const quickAdd = (asset: AssetMeta) => {
@@ -83,6 +103,27 @@ export function MediaLibrary(): React.ReactElement {
               </span>
             </div>
           </div>
+        ))}
+      </div>
+      <div className="pane-title">Musik</div>
+      <div className="music-grid">
+        {MUSIC_PRESETS.map((p) => (
+          <button
+            key={p.id}
+            className="btn small"
+            disabled={generating === p.id}
+            onClick={() => void addMusic(p.id)}
+          >
+            {generating === p.id ? '…' : `🎵 ${p.name}`}
+          </button>
+        ))}
+      </div>
+      <div className="pane-title">Sticker</div>
+      <div className="sticker-grid">
+        {STICKERS.map((emoji) => (
+          <button key={emoji} className="sticker-btn" onClick={() => addSticker(emoji)}>
+            {emoji}
+          </button>
         ))}
       </div>
     </div>

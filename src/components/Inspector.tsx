@@ -1,6 +1,12 @@
 import { findClip, useEditor } from '../store';
 import { FilterSettings, MediaClip, TextClip, defaultFilter, formatTime } from '../types';
 
+const TEXT_TEMPLATES: { name: string; patch: Partial<TextClip> }[] = [
+  { name: 'Titel', patch: { fontSize: 72, color: '#ffffff', bg: 'transparent', y: 0.45, animation: 'fade' } },
+  { name: 'Untertitel', patch: { fontSize: 36, color: '#ffffff', bg: 'rgba(0,0,0,0.65)', y: 0.88, animation: 'none' } },
+  { name: 'Neon', patch: { fontSize: 56, color: '#22d3ee', bg: 'transparent', y: 0.5, animation: 'slide-up' } },
+];
+
 const PRESETS: { name: string; filter: FilterSettings }[] = [
   { name: 'Original', filter: defaultFilter() },
   { name: 'Warm', filter: { ...defaultFilter(), brightness: 1.05, saturation: 1.25, sepia: 0.2 } },
@@ -84,6 +90,13 @@ export function Inspector(): React.ReactElement {
       {clip.type === 'text' && (
         <div className="control-group">
           <div className="group-title">Text</div>
+          <div className="preset-grid">
+            {TEXT_TEMPLATES.map((t) => (
+              <button key={t.name} className="btn small" onClick={() => update(t.patch)}>
+                {t.name}
+              </button>
+            ))}
+          </div>
           <label className="control-row column">
             <span className="control-label">Inhalt</span>
             <textarea value={text.text} rows={2} onChange={(e) => update({ text: e.target.value })} />
@@ -119,6 +132,26 @@ export function Inspector(): React.ReactElement {
             <span className="control-label">Farbe</span>
             <input type="color" value={text.color} onChange={(e) => update({ color: e.target.value })} />
             <span className="control-value" />
+          </label>
+          <label className="control-row">
+            <input
+              type="checkbox"
+              checked={text.bg !== 'transparent'}
+              onChange={(e) => update({ bg: e.target.checked ? 'rgba(0,0,0,0.65)' : 'transparent' })}
+            />
+            <span className="control-label">Hintergrund</span>
+            <input
+              type="color"
+              value={text.bg === 'transparent' ? '#000000' : '#000000'}
+              onChange={(e) => {
+                const hex = e.target.value;
+                const a = text.bg === 'transparent' ? 0.65 : 0.65;
+                const r = parseInt(hex.slice(1, 3), 16);
+                const g = parseInt(hex.slice(3, 5), 16);
+                const b = parseInt(hex.slice(5, 7), 16);
+                update({ bg: `rgba(${r},${g},${b},${a})` });
+              }}
+            />
           </label>
           <label className="control-row">
             <span className="control-label">Animation</span>
@@ -215,6 +248,46 @@ export function Inspector(): React.ReactElement {
               <span className="control-label">Quelle ab</span>
               <span className="control-value">{formatTime(media.offset)}</span>
             </div>
+          )}
+          {(clip.type === 'video' || clip.type === 'image') && (
+            <>
+              <Slider
+                label="Skalierung"
+                value={media.scale ?? 1}
+                min={0.2}
+                max={3}
+                step={0.05}
+                onChange={(v) => update({ scale: v })}
+                format={(v) => `${Math.round(v * 100)}%`}
+              />
+              <Slider
+                label="Rotation"
+                value={media.rotate ?? 0}
+                min={-180}
+                max={180}
+                step={1}
+                onChange={(v) => update({ rotate: v })}
+                format={(v) => `${v}°`}
+              />
+              <div className="control-row">
+                <label className="check-inline">
+                  <input
+                    type="checkbox"
+                    checked={media.flipH ?? false}
+                    onChange={(e) => update({ flipH: e.target.checked })}
+                  />
+                  <span>Flip H</span>
+                </label>
+                <label className="check-inline">
+                  <input
+                    type="checkbox"
+                    checked={media.flipV ?? false}
+                    onChange={(e) => update({ flipV: e.target.checked })}
+                  />
+                  <span>Flip V</span>
+                </label>
+              </div>
+            </>
           )}
         </div>
       )}

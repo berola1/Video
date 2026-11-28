@@ -31,6 +31,7 @@ export interface AssetMeta {
   width: number;
   height: number;
   thumbnail?: string;
+  peaks?: number[];
 }
 
 export interface ClipBase {
@@ -49,6 +50,10 @@ export interface MediaClip extends ClipBase {
   type: 'video' | 'image' | 'audio';
   assetId: string;
   offset: number;
+  scale: number;
+  rotate: number;
+  flipH: boolean;
+  flipV: boolean;
 }
 
 export interface TextClip extends ClipBase {
@@ -58,6 +63,7 @@ export interface TextClip extends ClipBase {
   y: number;
   fontSize: number;
   color: string;
+  bg: string;
   animation: 'none' | 'fade' | 'slide-up';
 }
 

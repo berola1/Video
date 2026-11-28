@@ -1,5 +1,6 @@
 import { getState, makeTextClip, useEditor } from '../store';
 import { exportTimeline } from '../engine/export';
+import { exportMp4 } from '../engine/export-mp4';
 
 export function Toolbar(): React.ReactElement {
   const { state, dispatch, timeRef } = useEditor();
@@ -20,17 +21,25 @@ export function Toolbar(): React.ReactElement {
     dispatch({ type: 'delete-clip', id });
   };
 
-  const doExport = async () => {
+  const duplicate = () => {
+    const id = state.selectedId;
+    if (!id) return;
+    dispatch({ type: 'duplicate-clip', id });
+  };
+
+  const runExport = async (kind: 'mp4' | 'webm') => {
     if (state.exporting) return;
     dispatch({ type: 'set-exporting', exporting: true, progress: 0 });
     try {
-      const blob = await exportTimeline(getState(), (p) =>
-        dispatch({ type: 'set-export-progress', progress: p })
-      );
+      const s = getState();
+      const blob =
+        kind === 'mp4'
+          ? await exportMp4(s, (p) => dispatch({ type: 'set-export-progress', progress: p }))
+          : await exportTimeline(s, (p) => dispatch({ type: 'set-export-progress', progress: p }));
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `clipstudio-export-${Date.now()}.webm`;
+      a.download = `clipstudio-export-${Date.now()}.${kind}`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
     } catch (err) {
@@ -47,26 +56,19 @@ export function Toolbar(): React.ReactElement {
         <button className="btn" onClick={addText}>
           + Text
         </button>
-        <button className="btn" onClick={split} disabled={!state.selectedId || state.exporting}>
+        <button className="btn" onClick={split} disabled={!state.selectedId || state.exporting} title="S">
           ✂ Schneiden
         </button>
-        <button className="btn danger" onClick={remove} disabled={!state.selectedId || state.exporting}>
+        <button className="btn" onClick={duplicate} disabled={!state.selectedId || state.exporting} title="Strg+D">
+          ⧉ Duplizieren
+        </button>
+        <button className="btn danger" onClick={remove} disabled={!state.selectedId || state.exporting} title="Entf">
           🗑 Löschen
         </button>
-        <button
-          className="btn"
-          onClick={() => dispatch({ type: 'undo' })}
-          disabled={state.exporting}
-          title="Strg+Z"
-        >
+        <button className="btn" onClick={() => dispatch({ type: 'undo' })} disabled={state.exporting} title="Strg+Z">
           ↶ Undo
         </button>
-        <button
-          className="btn"
-          onClick={() => dispatch({ type: 'redo' })}
-          disabled={state.exporting}
-          title="Strg+Y"
-        >
+        <button className="btn" onClick={() => dispatch({ type: 'redo' })} disabled={state.exporting} title="Strg+Y">
           ↷ Redo
         </button>
       </div>
@@ -79,9 +81,14 @@ export function Toolbar(): React.ReactElement {
             <span>{Math.round(state.exportProgress * 100)}%</span>
           </div>
         ) : (
-          <button className="btn accent" onClick={() => void doExport()}>
-            ⬇ Export (WebM)
-          </button>
+          <>
+            <button className="btn accent" onClick={() => void runExport('mp4')} title="WebCodecs, Chrome/Edge">
+              ⬇ MP4
+            </button>
+            <button className="btn" onClick={() => void runExport('webm')}>
+              ⬇ WebM
+            </button>
+          </>
         )}
       </div>
     </header>

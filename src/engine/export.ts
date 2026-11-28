@@ -1,8 +1,7 @@
 import { EditorState, PROJECT_HEIGHT, PROJECT_WIDTH, projectDuration } from '../types';
 import { allElements } from '../media/registry';
+import { getSharedAudioContext, sourceFor } from '../media/audioContext';
 import { pauseAllMedia, renderFrame, syncMedia } from './render';
-
-const sourceNodes = new WeakMap<HTMLMediaElement, MediaElementAudioSourceNode>();
 
 export async function exportTimeline(
   state: EditorState,
@@ -19,17 +18,13 @@ export async function exportTimeline(
   if (!ctx) throw new Error('Canvas nicht verfügbar.');
 
   const stream = canvas.captureStream(30);
-  const audioCtx = new AudioContext();
+  const audioCtx = getSharedAudioContext();
   await audioCtx.resume();
   const dest = audioCtx.createMediaStreamDestination();
   for (const el of allElements()) {
     if (!(el instanceof HTMLVideoElement) && !(el instanceof HTMLAudioElement)) continue;
     try {
-      let node = sourceNodes.get(el as HTMLMediaElement);
-      if (!node) {
-        node = audioCtx.createMediaElementSource(el as HTMLMediaElement);
-        sourceNodes.set(el as HTMLMediaElement, node);
-      }
+      const node = sourceFor(audioCtx, el as HTMLMediaElement);
       node.connect(audioCtx.destination);
       node.connect(dest);
     } catch {
@@ -72,7 +67,6 @@ export async function exportTimeline(
   syncMedia(state.clips, duration, false);
   recorder.stop();
   await stopped;
-  void audioCtx.close();
   for (const track of stream.getTracks()) track.stop();
   return new Blob(chunks, { type: 'video/webm' });
 }

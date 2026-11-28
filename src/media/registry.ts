@@ -55,10 +55,40 @@ function kindFromFile(file: File): AssetKind | null {
   return null;
 }
 
+async function computePeaksFromUrl(url: string): Promise<number[] | undefined> {
+  try {
+    const data = await (await fetch(url)).arrayBuffer();
+    const octx = new OfflineAudioContext(1, 1, 44100);
+    const buffer = await octx.decodeAudioData(data);
+    const ch = buffer.getChannelData(0);
+    const count = 400;
+    const block = Math.floor(ch.length / count) || 1;
+    const peaks: number[] = [];
+    let max = 0.0001;
+    for (let i = 0; i < count; i++) {
+      let peak = 0;
+      for (let j = i * block; j < Math.min((i + 1) * block, ch.length); j += 16) {
+        const v = Math.abs(ch[j]);
+        if (v > peak) peak = v;
+      }
+      if (peak > max) max = peak;
+      peaks.push(peak);
+    }
+    return peaks.map((p) => p / max);
+  } catch {
+    return undefined;
+  }
+}
+
 async function probeVideo(
   url: string
-): Promise<{ duration: number; width: number; height: number; thumbnail?: string }> {
-  return new Promise((resolve) => {
+): Promise<{ duration: number; width: number; height: number; thumbnail?: string; peaks?: number[] }> {
+  const info = await new Promise<{
+    duration: number;
+    width: number;
+    height: number;
+    thumbnail?: string;
+  }>((resolve) => {
     const v = document.createElement('video');
     v.src = url;
     v.preload = 'auto';
@@ -79,6 +109,8 @@ async function probeVideo(
     };
     v.onerror = () => finish();
   });
+  const peaks = await computePeaksFromUrl(url);
+  return { ...info, peaks };
 }
 
 function probeImage(url: string): Promise<{ width: number; height: number }> {
@@ -103,10 +135,15 @@ export async function loadAssetMeta(file: File): Promise<AssetMeta | null> {
     const info = await probeImage(url);
     return { ...base, ...info, duration: 4 };
   }
-  return new Promise((resolve) => {
-    const a = document.createElement('audio');
-    a.src = url;
-    a.onloadedmetadata = () => resolve({ ...base, duration: a.duration || 1, width: 0, height: 0 });
-    a.onerror = () => resolve({ ...base, duration: 1, width: 0, height: 0 });
-  });
+  const [meta] = await Promise.all([
+    new Promise<{ duration: number; width: number; height: number }>((resolve) => {
+      const a = document.createElement('audio');
+      a.src = url;
+      a.onloadedmetadata = () => resolve({ duration: a.duration || 1, width: 0, height: 0 });
+      a.onerror = () => resolve({ duration: 1, width: 0, height: 0 });
+    }),
+    Promise.resolve(),
+  ]);
+  const peaks = await computePeaksFromUrl(url);
+  return { ...base, ...meta, peaks };
 }

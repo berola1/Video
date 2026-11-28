@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Action, makeMediaClip, useEditor } from '../store';
 import { AssetMeta, Clip, MediaClip, Track, formatTime, projectDuration } from '../types';
 import { getEl } from '../media/registry';
@@ -15,6 +15,41 @@ function sourceDuration(asset: AssetMeta | undefined): number {
   const el = getEl(asset.id);
   if (el && 'duration' in el && Number.isFinite(el.duration) && el.duration > 0) return el.duration;
   return asset.duration || Infinity;
+}
+
+function Waveform({ clip, asset }: { clip: Clip; asset: AssetMeta | undefined }): React.ReactElement | null {
+  const isMedia = clip.type === 'video' || clip.type === 'audio';
+  const points = useMemo(() => {
+    const peaks = asset?.peaks;
+    if (!isMedia || !peaks) return null;
+    const mc = clip as MediaClip;
+    const srcDur = asset.duration || 1;
+    const startN = Math.floor((mc.offset / srcDur) * peaks.length);
+    const lenN = Math.max(1, Math.floor(((mc.duration * mc.speed) / srcDur) * peaks.length));
+    const step = Math.max(1, Math.floor(lenN / 140));
+    const pts: string[] = [];
+    for (let i = 0; i < 140; i++) {
+      let v = 0;
+      for (let j = startN + i * step; j < Math.min(startN + (i + 1) * step, startN + lenN); j++) {
+        v = Math.max(v, peaks[j] ?? 0);
+      }
+      const x = (i / 140) * 100;
+      pts.push(`${x},${50 - v * 46}`, `${x},${50 + v * 46}`);
+    }
+    return pts.join(' ');
+  }, [asset, clip, isMedia]);
+  if (!points) return null;
+  return (
+    <svg className="waveform" viewBox="0 0 100 100" preserveAspectRatio="none">
+      <polyline
+        points={points}
+        fill="none"
+        stroke="rgba(255,255,255,0.55)"
+        strokeWidth="1"
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
+  );
 }
 
 function ClipView({
@@ -93,6 +128,7 @@ function ClipView({
       }}
       onPointerDown={(e) => beginDrag(e, 'move')}
     >
+      <Waveform clip={clip} asset={asset} />
       <span className="clip-label">{label}</span>
       <div className="trim-handle left" onPointerDown={(e) => beginDrag(e, 'trim-start')} />
       <div className="trim-handle right" onPointerDown={(e) => beginDrag(e, 'trim-end')} />

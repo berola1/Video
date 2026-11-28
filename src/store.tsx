@@ -23,7 +23,7 @@ interface Wrapped {
 }
 
 const HISTORY_LIMIT = 50;
-const MUTATING = new Set(['add-clip', 'update-clip', 'split-clip', 'delete-clip', 'add-track']);
+const MUTATING = new Set(['add-clip', 'update-clip', 'split-clip', 'delete-clip', 'add-track', 'duplicate-clip']);
 
 export const clipKind = (clip: Clip): TrackKind =>
   clip.type === 'text' ? 'text' : clip.type === 'audio' ? 'audio' : 'video';
@@ -72,6 +72,12 @@ function baseReducer(state: EditorState, action: Action): EditorState {
         clips: state.clips.filter((c) => c.id !== action.id),
         selectedId: state.selectedId === action.id ? null : state.selectedId,
       };
+    case 'duplicate-clip': {
+      const target = state.clips.find((c) => c.id === action.id);
+      if (!target) return state;
+      const copy = { ...target, id: uid(), start: target.start + target.duration, fadeIn: false } as Clip;
+      return { ...state, clips: [...state.clips, copy], selectedId: copy.id };
+    }
     case 'select':
       return { ...state, selectedId: action.id as string | null };
     case 'set-playing':
@@ -188,6 +194,10 @@ export function makeMediaClip(asset: AssetMeta, trackId: string, start: number):
     filter: defaultFilter(),
     fadeIn: false,
     fadeOut: false,
+    scale: 1,
+    rotate: 0,
+    flipH: false,
+    flipV: false,
   };
 }
 
@@ -208,6 +218,7 @@ export function makeTextClip(trackId: string, start: number): TextClip {
     y: 0.8,
     fontSize: 48,
     color: '#ffffff',
+    bg: 'transparent',
     animation: 'fade',
   };
 }
