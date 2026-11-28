@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MediaLibrary } from './components/MediaLibrary';
 import { Preview } from './components/Preview';
 import { Timeline } from './components/Timeline';
@@ -59,16 +59,68 @@ function StatusBar(): React.ReactElement {
   );
 }
 
+function useIsMobile(): boolean {
+  const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 820px)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 820px)');
+    const onChange = () => setMobile(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  return mobile;
+}
+
+function MobileWorkspace(): React.ReactElement {
+  const [tab, setTab] = useState<'media' | 'inspector'>('media');
+  const { state } = useEditor();
+  const lastSelected = useRef<string | null>(null);
+  if (state.selectedId && state.selectedId !== lastSelected.current) {
+    lastSelected.current = state.selectedId;
+    if (tab !== 'inspector') setTab('inspector');
+  }
+  return (
+    <>
+      <Preview />
+      <div className="mobile-sheet">
+        <div className="mobile-tabs">
+          <button
+            className={tab === 'media' ? 'active' : ''}
+            onClick={() => setTab('media')}
+          >
+            📁 Medien
+          </button>
+          <button
+            className={tab === 'inspector' ? 'active' : ''}
+            onClick={() => setTab('inspector')}
+          >
+            ⚙ Eigenschaften
+          </button>
+        </div>
+        <div className="mobile-content">
+          {tab === 'media' ? <MediaLibrary /> : <Inspector />}
+        </div>
+      </div>
+    </>
+  );
+}
+
 export function App(): React.ReactElement {
+  const isMobile = useIsMobile();
   return (
     <EditorProvider>
       <div className="app">
         <Toolbar />
-        <main className="workspace">
-          <MediaLibrary />
-          <Preview />
-          <Inspector />
-        </main>
+        {isMobile ? (
+          <main className="workspace mobile">
+            <MobileWorkspace />
+          </main>
+        ) : (
+          <main className="workspace">
+            <MediaLibrary />
+            <Preview />
+            <Inspector />
+          </main>
+        )}
         <Timeline />
         <StatusBar />
         <KeyboardShortcuts />
