@@ -61,7 +61,7 @@ export function MediaLibrary(): React.ReactElement {
     setLoading(true);
     const metas: AssetMeta[] = [];
     const msgs: string[] = [];
-    for (const file of Array.from(files)) {
+    for (const file of Array.from(files as FileList)) {
       try {
         const meta = await loadAssetMeta(file);
         metas.push(meta);
