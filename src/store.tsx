@@ -10,6 +10,7 @@ import {
   defaultFilter,
   uid,
 } from './types';
+import { ProjectSnapshot } from './media/storage';
 
 export interface Action {
   type: string;
@@ -23,7 +24,7 @@ interface Wrapped {
 }
 
 const HISTORY_LIMIT = 50;
-const MUTATING = new Set(['add-clip', 'update-clip', 'split-clip', 'delete-clip', 'add-track', 'duplicate-clip']);
+const MUTATING = new Set(['add-clip', 'update-clip', 'split-clip', 'delete-clip', 'add-track', 'duplicate-clip', 'delete-asset']);
 
 export const clipKind = (clip: Clip): TrackKind =>
   clip.type === 'text' ? 'text' : clip.type === 'audio' ? 'audio' : 'video';
@@ -77,6 +78,26 @@ function baseReducer(state: EditorState, action: Action): EditorState {
       if (!target) return state;
       const copy = { ...target, id: uid(), start: target.start + target.duration, fadeIn: false } as Clip;
       return { ...state, clips: [...state.clips, copy], selectedId: copy.id };
+    }
+    case 'restore-project': {
+      const assets = (action.assets as AssetMeta[]) ?? [];
+      const project = action.project as ProjectSnapshot | null;
+      return {
+        ...state,
+        assets,
+        clips: project?.clips ?? [],
+        tracks: project?.tracks && project.tracks.length ? project.tracks : state.tracks,
+        zoom: project?.zoom ?? state.zoom,
+      };
+    }
+    case 'delete-asset': {
+      const id = action.id as string;
+      return {
+        ...state,
+        assets: state.assets.filter((a) => a.id !== id),
+        clips: state.clips.filter((c) => c.type === 'text' || (c as MediaClip).assetId !== id),
+        selectedId: state.selectedId === id ? null : state.selectedId,
+      };
     }
     case 'select':
       return { ...state, selectedId: action.id as string | null };
