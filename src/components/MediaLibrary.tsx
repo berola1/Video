@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { loadAssetMeta } from '../media/registry';
-import { deleteStoredAsset, saveAsset } from '../media/storage';
+import { clearStoredAssets, deleteStoredAsset, saveAsset } from '../media/storage';
 import { generateMusicAsset, MUSIC_PRESETS } from '../media/music';
 import { makeMediaClip, makeTextClip, useEditor } from '../store';
 import { AssetMeta, formatTime } from '../types';
@@ -8,10 +8,11 @@ import { AssetMeta, formatTime } from '../types';
 const STICKERS = ['😀', '😂', '😍', '🥳', '🤯', '👍', '🙌', '🔥', '💯', '🎉', '❤️', '⭐', '✨', '🎵', '👀', '💀'];
 
 const LOG_KEY = 'clipstudio-import-log';
+const PROJECT_KEY = 'clipstudio-project';
 
 function readLog(): string[] {
   try {
-    return JSON.parse(sessionStorage.getItem(LOG_KEY) ?? '[]') as string[];
+    return JSON.parse(localStorage.getItem(LOG_KEY) ?? '[]') as string[];
   } catch {
     return [];
   }
@@ -19,10 +20,21 @@ function readLog(): string[] {
 
 function writeLog(lines: string[]): void {
   try {
-    sessionStorage.setItem(LOG_KEY, JSON.stringify(lines));
+    localStorage.setItem(LOG_KEY, JSON.stringify(lines));
   } catch {
     /* ignore */
   }
+}
+
+function nowTime(): string {
+  return new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+function logClass(line: string): string {
+  if (line.startsWith('✓')) return 'log-ok';
+  if (line.startsWith('✗')) return 'log-err';
+  if (line.startsWith('⚠')) return 'log-warn';
+  return 'log-info';
 }
 
 const KIND_LABEL: Record<string, string> = {
@@ -45,12 +57,7 @@ export function MediaLibrary(): React.ReactElement {
     });
   };
 
-  useEffect(() => {
-    const t = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    setLog((prev) => [`↻ App gestartet ${t}`, ...prev]);
-  }, []);
-
-  const importFiles = async (files: FileList | null) => {
+  const importFiles = async (files: FileList | File[] | null) => {
     const count = files?.length ?? 0;
     if (!count) {
       setLog((prev) => ['⚠️ Picker lieferte 0 Dateien', ...prev]);
@@ -76,6 +83,69 @@ export function MediaLibrary(): React.ReactElement {
       void Promise.all(metas.map((m) => saveAsset(m)));
     }
     setLoading(false);
+  };
+
+  useEffect(() => {
+    const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+    const how = nav?.type === 'reload' ? ' (neu geladen)' : nav?.type === 'back_forward' ? ' (zurück)' : '';
+    setLog((prev) => [`↻ App gestartet ${nowTime()}${how}`, ...prev]);
+    const onVisible = (): void => {
+      if (document.visibilityState === 'visible') {
+        setLog((prev) => [`↙ Wieder sichtbar ${nowTime()}`, ...prev]);
+      }
+    };
+    const onPaste = (e: ClipboardEvent): void => {
+      const files = e.clipboardData?.files;
+      if (!files || files.length === 0) return;
+      e.preventDefault();
+      void importFiles(Array.from(files));
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('paste', onPaste);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('paste', onPaste);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const addTestImage = (): void => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 640;
+    canvas.height = 360;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      setLog((prev) => ['✗ Testbild: Canvas nicht verfügbar', ...prev]);
+      return;
+    }
+    const grad = ctx.createLinearGradient(0, 0, 640, 360);
+    grad.addColorStop(0, '#7c5cff');
+    grad.addColorStop(1, '#22d3ee');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 640, 360);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 48px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Testbild', 320, 190);
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        setLog((prev) => ['✗ Testbild: Blob-Erzeugung fehlgeschlagen', ...prev]);
+        return;
+      }
+      void importFiles([new File([blob], 'testbild.png', { type: 'image/png' })]);
+    }, 'image/png');
+  };
+
+  const resetAll = (): void => {
+    setLog(() => ['↺ Zurücksetzen … Seite wird neu geladen']);
+    void clearStoredAssets();
+    try {
+      localStorage.removeItem(PROJECT_KEY);
+      localStorage.removeItem(LOG_KEY);
+    } catch {
+      /* ignore */
+    }
+    setTimeout(() => window.location.reload(), 300);
   };
 
   const [generating, setGenerating] = useState<string | null>(null);
@@ -113,24 +183,35 @@ export function MediaLibrary(): React.ReactElement {
   return (
     <div className="media-pane">
       <div className="pane-title">Medien</div>
-      <input
-        ref={inputRef}
-        type="file"
-        accept="video/*,image/*,audio/*"
-        multiple
-        hidden
-        onChange={(e) => {
-          void importFiles(e.target.files);
-          e.target.value = '';
-        }}
-      />
-      <button className="btn primary full" onClick={() => inputRef.current?.click()} disabled={loading}>
+      <label className={`btn primary full import-label${loading ? ' disabled' : ''}`}>
         {loading ? 'Lade…' : '+ Medien importieren'}
-      </button>
+        <input
+          ref={inputRef}
+          type="file"
+          accept="video/*,image/*,audio/*"
+          multiple
+          onChange={(e) => {
+            void importFiles(e.target.files);
+            e.target.value = '';
+          }}
+        />
+      </label>
+      <div className="import-hint">
+        Tipp (iPhone): In „Fotos“ über Teilen → „Foto kopieren“, dann hier lange drücken → „Einfügen“.
+      </div>
+      <div className="media-tools">
+        <button className="btn small" onClick={addTestImage} disabled={loading}>
+          🧪 Testbild
+        </button>
+        <button className="btn small" onClick={resetAll}>
+          🧹 Zurücksetzen
+        </button>
+      </div>
       {log.length > 0 && (
         <div className="import-log">
+          <div className="import-log-title">Protokoll</div>
           {log.map((line, i) => (
-            <div key={i}>{line}</div>
+            <div key={i} className={logClass(line)}>{line}</div>
           ))}
         </div>
       )}
