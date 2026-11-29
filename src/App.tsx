@@ -6,11 +6,15 @@ import { Toolbar } from './components/Toolbar';
 import { Inspector } from './components/Inspector';
 import { EditorProvider, useEditor } from './store';
 import { loadProject, loadStoredAssets, saveProject } from './media/storage';
+import { ensureEl } from './media/registry';
 import { projectDuration } from './types';
 
 function Persistence(): null {
   const { state, dispatch } = useEditor();
   const restoredRef = useRef(false);
+  useEffect(() => {
+    for (const asset of state.assets) ensureEl(asset);
+  }, [state.assets]);
   useEffect(() => {
     let cancelled = false;
     void (async () => {
