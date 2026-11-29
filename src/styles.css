@@ -149,6 +149,11 @@ body {
   flex-direction: column;
   gap: 10px;
   min-height: 0;
+  overflow-y: auto;
+}
+
+.media-pane > * {
+  flex-shrink: 0;
 }
 
 .asset-list {
@@ -156,7 +161,8 @@ body {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 120px;
 }
 
 .asset-card {
@@ -723,6 +729,10 @@ body {
     width: 100%;
     border: none;
     padding: 10px;
+  }
+
+  .inspector-pane > * {
+    flex-shrink: 0;
   }
 
   .asset-card {
