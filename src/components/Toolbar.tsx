@@ -1,3 +1,4 @@
+import pkg from '../../package.json';
 import { getState, makeTextClip, useEditor } from '../store';
 import { exportTimeline } from '../engine/export';
 import { exportMp4 } from '../engine/export-mp4';
@@ -52,7 +53,9 @@ export function Toolbar(): React.ReactElement {
 
   return (
     <header className="toolbar">
-      <span className="logo">🎬 ClipStudio</span>
+      <span className="logo">
+        🎬 ClipStudio <span className="version-badge">v{pkg.version}</span>
+      </span>
       <div className="toolbar-actions">
         <button className="btn" onClick={addText}>
           + Text

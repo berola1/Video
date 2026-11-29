@@ -779,3 +779,13 @@ body {
   max-height: 90px;
   overflow-y: auto;
 }
+
+.version-badge {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--accent-2);
+  background: rgba(34, 211, 238, 0.12);
+  border-radius: 4px;
+  padding: 2px 5px;
+  vertical-align: middle;
+}
