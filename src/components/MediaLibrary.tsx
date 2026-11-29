@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { loadAssetMeta } from '../media/registry';
+import { deleteStoredAsset, saveAsset } from '../media/storage';
 import { generateMusicAsset, MUSIC_PRESETS } from '../media/music';
 import { makeMediaClip, makeTextClip, useEditor } from '../store';
 import { AssetMeta, formatTime } from '../types';
@@ -33,7 +34,10 @@ export function MediaLibrary(): React.ReactElement {
       }
     }
     setLog((prev) => [...msgs, ...prev].slice(0, 8));
-    if (metas.length) dispatch({ type: 'add-assets', assets: metas });
+    if (metas.length) {
+      dispatch({ type: 'add-assets', assets: metas });
+      void Promise.all(metas.map((m) => saveAsset(m)));
+    }
     setLoading(false);
   };
 
@@ -52,6 +56,11 @@ export function MediaLibrary(): React.ReactElement {
       type: 'add-clip',
       clip: { ...clip, text: emoji, fontSize: 110, animation: 'slide-up' },
     });
+  };
+
+  const removeAsset = (asset: AssetMeta) => {
+    dispatch({ type: 'delete-asset', id: asset.id });
+    void deleteStoredAsset(asset.id);
   };
 
   const quickAdd = (asset: AssetMeta) => {
@@ -126,6 +135,16 @@ export function MediaLibrary(): React.ReactElement {
               title="Zur Timeline hinzufügen"
             >
               +
+            </button>
+            <button
+              className="asset-remove"
+              onClick={(e) => {
+                e.stopPropagation();
+                removeAsset(asset);
+              }}
+              title="Aus Bibliothek entfernen"
+            >
+              🗑
             </button>
           </div>
         ))}

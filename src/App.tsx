@@ -5,7 +5,31 @@ import { Timeline } from './components/Timeline';
 import { Toolbar } from './components/Toolbar';
 import { Inspector } from './components/Inspector';
 import { EditorProvider, useEditor } from './store';
+import { loadProject, loadStoredAssets, saveProject } from './media/storage';
 import { projectDuration } from './types';
+
+function Persistence(): null {
+  const { state, dispatch } = useEditor();
+  const restoredRef = useRef(false);
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const assets = await loadStoredAssets();
+      const project = loadProject();
+      if (cancelled) return;
+      dispatch({ type: 'restore-project', assets, project });
+      restoredRef.current = true;
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [dispatch]);
+  useEffect(() => {
+    if (!restoredRef.current) return;
+    saveProject({ clips: state.clips, tracks: state.tracks, zoom: state.zoom });
+  }, [state.clips, state.tracks, state.zoom]);
+  return null;
+}
 
 function KeyboardShortcuts(): React.ReactElement | null {
   const { state, dispatch, timeRef } = useEditor();
@@ -124,6 +148,7 @@ export function App(): React.ReactElement {
         <Timeline />
         <StatusBar />
         <KeyboardShortcuts />
+        <Persistence />
       </div>
     </EditorProvider>
   );
