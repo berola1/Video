@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { loadAssetMeta } from '../media/registry';
 import { deleteStoredAsset, saveAsset } from '../media/storage';
 import { generateMusicAsset, MUSIC_PRESETS } from '../media/music';
@@ -6,6 +6,24 @@ import { makeMediaClip, makeTextClip, useEditor } from '../store';
 import { AssetMeta, formatTime } from '../types';
 
 const STICKERS = ['😀', '😂', '😍', '🥳', '🤯', '👍', '🙌', '🔥', '💯', '🎉', '❤️', '⭐', '✨', '🎵', '👀', '💀'];
+
+const LOG_KEY = 'clipstudio-import-log';
+
+function readLog(): string[] {
+  try {
+    return JSON.parse(sessionStorage.getItem(LOG_KEY) ?? '[]') as string[];
+  } catch {
+    return [];
+  }
+}
+
+function writeLog(lines: string[]): void {
+  try {
+    sessionStorage.setItem(LOG_KEY, JSON.stringify(lines));
+  } catch {
+    /* ignore */
+  }
+}
 
 const KIND_LABEL: Record<string, string> = {
   video: 'Video',
@@ -17,14 +35,33 @@ export function MediaLibrary(): React.ReactElement {
   const { state, dispatch } = useEditor();
   const inputRef = useRef<HTMLInputElement>(null);
   const [loading, setLoading] = useState(false);
-  const [log, setLog] = useState<string[]>([]);
+  const [log, setLogState] = useState<string[]>(readLog);
+
+  const setLog = (updater: (prev: string[]) => string[]): void => {
+    setLogState((prev) => {
+      const next = updater(prev).slice(0, 12);
+      writeLog(next);
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    const t = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    setLog((prev) => [`↻ App gestartet ${t}`, ...prev]);
+  }, []);
 
   const importFiles = async (files: FileList | null) => {
-    if (!files || !files.length) return;
+    const count = files?.length ?? 0;
+    if (!count) {
+      setLog((prev) => ['⚠️ Picker lieferte 0 Dateien', ...prev]);
+      setLoading(false);
+      return;
+    }
+    setLog((prev) => [`→ ${count} Datei(en) empfangen`, ...prev]);
     setLoading(true);
     const metas: AssetMeta[] = [];
     const msgs: string[] = [];
-    for (const file of Array.from(files)) {
+    for (const file of Array.from(files as FileList)) {
       try {
         const meta = await loadAssetMeta(file);
         metas.push(meta);
