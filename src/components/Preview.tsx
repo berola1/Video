@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { findClip, useEditor } from '../store';
 import { PROJECT_HEIGHT, PROJECT_WIDTH, TextClip, formatTime, projectDuration } from '../types';
-import { pauseAllMedia, renderFrame, syncMedia } from '../engine/render';
+import { pauseAllMedia, renderFrame, syncMedia, unlockMedia } from '../engine/render';
+import { resumeAudio } from '../media/audioContext';
 import { setOnSeeked } from '../media/registry';
 
 function TimeDisplay(): React.ReactElement {
@@ -98,7 +99,13 @@ export function Preview(): React.ReactElement {
       <div className="preview-controls">
         <button
           className="btn primary"
-          onClick={() => dispatch({ type: 'set-playing', playing: !state.playing })}
+          onClick={() => {
+            if (!state.playing) {
+              resumeAudio();
+              unlockMedia(stateRef.current.clips);
+            }
+            dispatch({ type: 'set-playing', playing: !state.playing });
+          }}
           disabled={state.exporting}
         >
           {state.playing ? '❚❚ Pause' : '▶ Play'}

@@ -7,6 +7,8 @@ import { Inspector } from './components/Inspector';
 import { EditorProvider, useEditor } from './store';
 import { loadProject, loadStoredAssets, saveProject } from './media/storage';
 import { ensureEl } from './media/registry';
+import { unlockMedia } from './engine/render';
+import { resumeAudio } from './media/audioContext';
 import { projectDuration } from './types';
 
 function Persistence(): null {
@@ -47,6 +49,10 @@ function KeyboardShortcuts(): React.ReactElement | null {
       const s = stateRef.current;
       if (e.code === 'Space') {
         e.preventDefault();
+        if (!s.playing) {
+          resumeAudio();
+          unlockMedia(s.clips);
+        }
         dispatch({ type: 'set-playing', playing: !s.playing });
       } else if (e.key === 's' || e.key === 'S') {
         if (s.selectedId) dispatch({ type: 'split-clip', id: s.selectedId, time: timeRef.current });

@@ -152,8 +152,18 @@ export function MediaLibrary(): React.ReactElement {
 
   const addMusic = async (presetId: string) => {
     setGenerating(presetId);
-    const asset = await generateMusicAsset(presetId);
-    if (asset) dispatch({ type: 'add-assets', assets: [asset] });
+    try {
+      const asset = await generateMusicAsset(presetId);
+      if (asset) {
+        dispatch({ type: 'add-music-clip', asset });
+        void saveAsset(asset);
+      }
+    } catch (err) {
+      setLog((prev) => [
+        `✗ Musik: ${err instanceof Error ? err.message : 'Generierung fehlgeschlagen'}`,
+        ...prev,
+      ]);
+    }
     setGenerating(null);
   };
 
