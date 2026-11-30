@@ -1,5 +1,6 @@
 import { Clip, FADE_DURATION, FilterSettings, MediaClip, PROJECT_HEIGHT, PROJECT_WIDTH, TextClip } from '../types';
 import { getEl } from '../media/registry';
+import { gainFor, getSharedAudioContext } from '../media/audioContext';
 
 export function filterToCss(f: FilterSettings): string {
   const parts = [
@@ -140,6 +141,27 @@ export function renderFrame(ctx: CanvasRenderingContext2D, clips: Clip[], time: 
   }
 }
 
+/**
+ * iOS erlaubt el.play() nur innerhalb einer Nutzergeste. Diese Funktion wird im
+ * Play-Handler aufgerufen und "entsperrt" alle Medien-Elemente (play + sofort pause),
+ * damit syncMedia sie später programmatisch starten kann.
+ */
+export function unlockMedia(clips: Clip[]): void {
+  for (const clip of clips) {
+    if (clip.type !== 'video' && clip.type !== 'audio') continue;
+    const el = getEl(clip.assetId) as HTMLVideoElement | HTMLAudioElement | undefined;
+    if (!el) continue;
+    try {
+      const p = el.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => el.pause()).catch(() => {});
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
 export function syncMedia(clips: Clip[], time: number, playing: boolean): void {
   for (const clip of clips) {
     if (clip.type !== 'video' && clip.type !== 'audio') continue;
@@ -153,7 +175,22 @@ export function syncMedia(clips: Clip[], time: number, playing: boolean): void {
     const local = (time - clip.start) * clip.speed + clip.offset;
     const target = Math.min(Math.max(local, 0), Math.max(el.duration - 0.05, 0));
     if (Math.abs(el.playbackRate - clip.speed) > 0.01) el.playbackRate = clip.speed;
-    el.volume = Math.min(1, Math.max(0, clip.volume * fadeFactor(clip, time)));
+    const vol = Math.min(1, Math.max(0, clip.volume * fadeFactor(clip, time)));
+    let handled = false;
+    try {
+      const actx = getSharedAudioContext();
+      if (actx.state === 'running') {
+        const g = gainFor(actx, el);
+        if (g) {
+          g.gain.value = vol;
+          el.volume = 1;
+          handled = true;
+        }
+      }
+    } catch {
+      /* fallback unten */
+    }
+    if (!handled) el.volume = vol;
     if (playing) {
       if (el.paused) {
         el.currentTime = target;

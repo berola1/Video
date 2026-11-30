@@ -66,6 +66,14 @@ export function Toolbar(): React.ReactElement {
         <button className="btn" onClick={duplicate} disabled={!state.selectedId || state.exporting} title="Strg+D">
           ⧉ Duplizieren
         </button>
+        <button
+          className="btn"
+          onClick={() => dispatch({ type: 'apply-transitions' })}
+          disabled={state.exporting}
+          title="Blendet jeden Clip sanft ein und aus (Übergänge zwischen allen Clips)"
+        >
+          ✨ Blenden
+        </button>
         <button className="btn danger" onClick={remove} disabled={!state.selectedId || state.exporting} title="Entf">
           🗑 Löschen
         </button>

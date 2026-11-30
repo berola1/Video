@@ -24,7 +24,7 @@ interface Wrapped {
 }
 
 const HISTORY_LIMIT = 50;
-const MUTATING = new Set(['add-clip', 'update-clip', 'split-clip', 'delete-clip', 'add-track', 'duplicate-clip', 'delete-asset']);
+const MUTATING = new Set(['add-clip', 'update-clip', 'split-clip', 'delete-clip', 'add-track', 'duplicate-clip', 'delete-asset', 'add-music-clip', 'apply-transitions']);
 
 export const clipKind = (clip: Clip): TrackKind =>
   clip.type === 'text' ? 'text' : clip.type === 'audio' ? 'audio' : 'video';
@@ -97,6 +97,53 @@ function baseReducer(state: EditorState, action: Action): EditorState {
         assets: state.assets.filter((a) => a.id !== id),
         clips: state.clips.filter((c) => c.type === 'text' || (c as MediaClip).assetId !== id),
         selectedId: state.selectedId === id ? null : state.selectedId,
+      };
+    }
+    case 'add-music-clip': {
+      const asset = action.asset as AssetMeta;
+      let tracks = state.tracks;
+      let audioTrack = tracks.find((t) => t.kind === 'audio');
+      if (!audioTrack) {
+        const track: Track = { id: uid(), kind: 'audio', label: `A${tracks.filter((t) => t.kind === 'audio').length + 1}` };
+        const order: Record<TrackKind, number> = { text: 0, video: 1, audio: 2 };
+        const sorted = [...tracks].sort((a, b) => order[a.kind] - order[b.kind]);
+        const insertAt = sorted.findIndex((t) => t.kind === 'audio');
+        sorted.splice(insertAt === -1 ? sorted.length : insertAt, 0, track);
+        tracks = sorted;
+        audioTrack = track;
+      }
+      const end = state.clips
+        .filter((c) => c.trackId === audioTrack.id)
+        .reduce((max, c) => Math.max(max, c.start + c.duration), 0);
+      const clip = makeMediaClip(asset, audioTrack.id, end);
+      return {
+        ...state,
+        tracks,
+        assets: [...state.assets, asset],
+        clips: [...state.clips, clip],
+        selectedId: clip.id,
+      };
+    }
+    case 'apply-transitions': {
+      const byTrack = new Map<string, Clip[]>();
+      for (const c of state.clips) {
+        const list = byTrack.get(c.trackId);
+        if (list) list.push(c);
+        else byTrack.set(c.trackId, [c]);
+      }
+      const updated = new Map<string, { fadeIn: boolean; fadeOut: boolean }>();
+      for (const list of byTrack.values()) {
+        const sorted = [...list].sort((a, b) => a.start - b.start);
+        sorted.forEach((c, i) => {
+          updated.set(c.id, { fadeIn: i > 0, fadeOut: i < sorted.length - 1 });
+        });
+      }
+      return {
+        ...state,
+        clips: state.clips.map((c) => {
+          const patch = updated.get(c.id);
+          return patch ? ({ ...c, ...patch } as Clip) : c;
+        }),
       };
     }
     case 'select':
