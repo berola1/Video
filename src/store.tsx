@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useMemo, useReducer, useRef } from 'react';
 import {
+  Aspect,
   AssetMeta,
   Clip,
   EditorState,
@@ -24,15 +25,25 @@ interface Wrapped {
 }
 
 const HISTORY_LIMIT = 50;
-const MUTATING = new Set(['add-clip', 'update-clip', 'split-clip', 'delete-clip', 'add-track', 'duplicate-clip', 'delete-asset', 'add-music-clip', 'apply-transitions']);
+const MUTATING = new Set(['add-clip', 'update-clip', 'split-clip', 'delete-clip', 'add-track', 'duplicate-clip', 'delete-asset', 'add-music-clip', 'apply-transitions', 'set-aspect']);
 
 export const clipKind = (clip: Clip): TrackKind =>
   clip.type === 'text' ? 'text' : clip.type === 'audio' ? 'audio' : 'video';
 
 function baseReducer(state: EditorState, action: Action): EditorState {
   switch (action.type) {
-    case 'add-assets':
-      return { ...state, assets: [...state.assets, ...(action.assets as AssetMeta[])] };
+    case 'add-assets': {
+      const newAssets = action.assets as AssetMeta[];
+      // Format automatisch am ersten importierten Medium orientieren (Hochformat → 9:16)
+      let aspect = state.aspect;
+      if (state.assets.length === 0 && state.clips.length === 0) {
+        const first = newAssets.find((a) => a.width > 0 && a.height > 0);
+        if (first) aspect = first.height > first.width ? '9:16' : '16:9';
+      }
+      return { ...state, assets: [...state.assets, ...newAssets], aspect };
+    }
+    case 'set-aspect':
+      return { ...state, aspect: action.aspect as Aspect };
     case 'add-clip':
       return {
         ...state,
@@ -88,6 +99,7 @@ function baseReducer(state: EditorState, action: Action): EditorState {
         clips: project?.clips ?? [],
         tracks: project?.tracks && project.tracks.length ? project.tracks : state.tracks,
         zoom: project?.zoom ?? state.zoom,
+        aspect: project?.aspect ?? state.aspect,
       };
     }
     case 'delete-asset': {
@@ -215,6 +227,7 @@ const initialState: EditorState = {
   selectedId: null,
   exporting: false,
   exportProgress: 0,
+  aspect: '16:9',
 };
 
 let snapshot: EditorState = initialState;

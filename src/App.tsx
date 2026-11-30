@@ -32,8 +32,8 @@ function Persistence(): null {
   }, [dispatch]);
   useEffect(() => {
     if (!restoredRef.current) return;
-    saveProject({ clips: state.clips, tracks: state.tracks, zoom: state.zoom });
-  }, [state.clips, state.tracks, state.zoom]);
+    saveProject({ clips: state.clips, tracks: state.tracks, zoom: state.zoom, aspect: state.aspect });
+  }, [state.clips, state.tracks, state.zoom, state.aspect]);
   return null;
 }
 

@@ -1,4 +1,4 @@
-import { AssetKind, AssetMeta, Clip, Track } from '../types';
+import { Aspect, AssetKind, AssetMeta, Clip, Track } from '../types';
 
 const DB_NAME = 'clipstudio';
 const STORE = 'assets';
@@ -21,6 +21,7 @@ export interface ProjectSnapshot {
   clips: Clip[];
   tracks: Track[];
   zoom: number;
+  aspect?: Aspect;
 }
 
 function openDb(): Promise<IDBDatabase> {

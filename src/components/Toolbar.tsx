@@ -1,4 +1,5 @@
 import pkg from '../../package.json';
+import { Aspect } from '../types';
 import { getState, makeTextClip, useEditor } from '../store';
 import { exportTimeline } from '../engine/export';
 import { exportMp4 } from '../engine/export-mp4';
@@ -56,6 +57,19 @@ export function Toolbar(): React.ReactElement {
       <span className="logo">
         🎬 ClipStudio <span className="version-badge">v{pkg.version}</span>
       </span>
+      <div className="aspect-switch" role="group" aria-label="Format">
+        {(['16:9', '9:16', '1:1'] as Aspect[]).map((a) => (
+          <button
+            key={a}
+            className={state.aspect === a ? 'active' : ''}
+            onClick={() => dispatch({ type: 'set-aspect', aspect: a })}
+            disabled={state.exporting}
+            title={`Seitenverh\u00e4ltnis ${a}`}
+          >
+            {a}
+          </button>
+        ))}
+      </div>
       <div className="toolbar-actions">
         <button className="btn" onClick={addText}>
           + Text
