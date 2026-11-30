@@ -1,4 +1,4 @@
-import { EditorState, PROJECT_HEIGHT, PROJECT_WIDTH, projectDuration } from '../types';
+import { EditorState, projectDims, projectDuration } from '../types';
 import { allElements } from '../media/registry';
 import { getSharedAudioContext, sourceFor } from '../media/audioContext';
 import { pauseAllMedia, renderFrame, syncMedia } from './render';
@@ -16,9 +16,10 @@ export async function exportMp4(
   }
   pauseAllMedia(state.clips);
 
+  const { width: W, height: H } = projectDims(state.aspect);
   const canvas = document.createElement('canvas');
-  canvas.width = PROJECT_WIDTH;
-  canvas.height = PROJECT_HEIGHT;
+  canvas.width = W;
+  canvas.height = H;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas nicht verfügbar.');
 
@@ -27,8 +28,8 @@ export async function exportMp4(
   for (const codec of ['avc1.640028', 'avc1.4d0028', 'avc1.42001f']) {
     const support = await VideoEncoder.isConfigSupported({
       codec,
-      width: PROJECT_WIDTH,
-      height: PROJECT_HEIGHT,
+      width: W,
+      height: H,
       bitrate,
       framerate: 30,
     });
@@ -55,8 +56,8 @@ export async function exportMp4(
   });
   venc.configure({
     codec: videoCodec,
-    width: PROJECT_WIDTH,
-    height: PROJECT_HEIGHT,
+    width: W,
+    height: H,
     bitrate,
     framerate: 30,
   });
@@ -89,7 +90,7 @@ export async function exportMp4(
 
   const muxer = new Muxer({
     target,
-    video: { codec: 'avc', width: PROJECT_WIDTH, height: PROJECT_HEIGHT },
+    video: { codec: 'avc', width: W, height: H },
     ...(aenc
       ? { audio: { codec: 'aac' as const, numberOfChannels: 2, sampleRate: audioCtx.sampleRate } }
       : {}),
@@ -141,7 +142,7 @@ export async function exportMp4(
         resolve();
         return;
       }
-      renderFrame(ctx, state.clips, t);
+      renderFrame(ctx, state.clips, t, W, H);
       syncMedia(state.clips, t, true);
       const frame = new VideoFrame(canvas, {
         timestamp: Math.round(t * 1e6),

@@ -1,4 +1,4 @@
-import { Clip, FADE_DURATION, FilterSettings, MediaClip, PROJECT_HEIGHT, PROJECT_WIDTH, TextClip } from '../types';
+import { Clip, FADE_DURATION, FilterSettings, MediaClip, TextClip } from '../types';
 import { getEl } from '../media/registry';
 import { gainFor, getSharedAudioContext } from '../media/audioContext';
 
@@ -30,24 +30,26 @@ function drawTransformed(
   sh: number,
   clip: MediaClip,
   alpha: number,
-  filter: string
+  filter: string,
+  W: number,
+  H: number
 ): void {
   if (!sw || !sh) return;
-  const scale = Math.max(PROJECT_WIDTH / sw, PROJECT_HEIGHT / sh);
+  const scale = Math.max(W / sw, H / sh);
   const dw = sw * scale;
   const dh = sh * scale;
   const s = clip.scale ?? 1;
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.filter = filter;
-  ctx.translate(PROJECT_WIDTH / 2, PROJECT_HEIGHT / 2);
+  ctx.translate(W / 2, H / 2);
   if (clip.rotate) ctx.rotate((clip.rotate * Math.PI) / 180);
   ctx.scale(s * (clip.flipH ? -1 : 1), s * (clip.flipV ? -1 : 1));
   ctx.drawImage(src, -dw / 2, -dh / 2, dw, dh);
   ctx.restore();
 }
 
-function drawMedia(ctx: CanvasRenderingContext2D, clip: MediaClip, time: number): void {
+function drawMedia(ctx: CanvasRenderingContext2D, clip: MediaClip, time: number, W: number, H: number): void {
   const el = getEl(clip.assetId);
   if (!el) return;
   const alpha = fadeFactor(clip, time);
@@ -55,12 +57,12 @@ function drawMedia(ctx: CanvasRenderingContext2D, clip: MediaClip, time: number)
   if (clip.type === 'image') {
     const img = el as HTMLImageElement;
     if (!img.complete) return;
-    drawTransformed(ctx, img, img.naturalWidth, img.naturalHeight, clip, alpha, filter);
+    drawTransformed(ctx, img, img.naturalWidth, img.naturalHeight, clip, alpha, filter, W, H);
     return;
   }
   const v = el as HTMLVideoElement;
   if (!v.videoWidth) return;
-  drawTransformed(ctx, v, v.videoWidth, v.videoHeight, clip, alpha, filter);
+  drawTransformed(ctx, v, v.videoWidth, v.videoHeight, clip, alpha, filter, W, H);
 }
 
 function textStyle(clip: TextClip, time: number): { alpha: number; dy: number } {
@@ -92,10 +94,10 @@ function roundRect(
   ctx.closePath();
 }
 
-function drawText(ctx: CanvasRenderingContext2D, clip: TextClip, time: number): void {
+function drawText(ctx: CanvasRenderingContext2D, clip: TextClip, time: number, W: number, H: number): void {
   const { alpha, dy } = textStyle(clip, time);
   if (alpha <= 0) return;
-  const scale = PROJECT_HEIGHT / 720;
+  const scale = Math.min(W, H) / 720;
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.font = `700 ${clip.fontSize * scale}px Inter, "Segoe UI", sans-serif`;
@@ -108,8 +110,8 @@ function drawText(ctx: CanvasRenderingContext2D, clip: TextClip, time: number): 
     ctx.fillStyle = clip.bg;
     roundRect(
       ctx,
-      clip.x * PROJECT_WIDTH - metrics.width / 2 - padX,
-      clip.y * PROJECT_HEIGHT + dy - clip.fontSize * scale * 0.65 - padY,
+      clip.x * W - metrics.width / 2 - padX,
+      clip.y * H + dy - clip.fontSize * scale * 0.65 - padY,
       metrics.width + padX * 2,
       clip.fontSize * scale * 1.3 + padY * 2,
       10 * scale
@@ -120,24 +122,30 @@ function drawText(ctx: CanvasRenderingContext2D, clip: TextClip, time: number): 
     ctx.shadowBlur = 8;
   }
   ctx.fillStyle = clip.color;
-  ctx.fillText(clip.text, clip.x * PROJECT_WIDTH, clip.y * PROJECT_HEIGHT + dy, PROJECT_WIDTH * 0.92);
+  ctx.fillText(clip.text, clip.x * W, clip.y * H + dy, W * 0.92);
   ctx.restore();
 }
 
-export function renderFrame(ctx: CanvasRenderingContext2D, clips: Clip[], time: number): void {
+export function renderFrame(
+  ctx: CanvasRenderingContext2D,
+  clips: Clip[],
+  time: number,
+  W: number,
+  H: number
+): void {
   ctx.filter = 'none';
   ctx.globalAlpha = 1;
   ctx.fillStyle = '#000';
-  ctx.fillRect(0, 0, PROJECT_WIDTH, PROJECT_HEIGHT);
+  ctx.fillRect(0, 0, W, H);
   for (const clip of clips) {
     const active = time >= clip.start && time < clip.start + clip.duration;
     if (!active) continue;
-    if (clip.type === 'video' || clip.type === 'image') drawMedia(ctx, clip, time);
+    if (clip.type === 'video' || clip.type === 'image') drawMedia(ctx, clip, time, W, H);
   }
   for (const clip of clips) {
     const active = time >= clip.start && time < clip.start + clip.duration;
     if (!active || clip.type !== 'text') continue;
-    drawText(ctx, clip, time);
+    drawText(ctx, clip, time, W, H);
   }
 }
 

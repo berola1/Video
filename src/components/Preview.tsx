@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { findClip, useEditor } from '../store';
-import { PROJECT_HEIGHT, PROJECT_WIDTH, TextClip, formatTime, projectDuration } from '../types';
+import { TextClip, formatTime, projectDims, projectDuration } from '../types';
 import { pauseAllMedia, renderFrame, syncMedia, unlockMedia } from '../engine/render';
 import { resumeAudio } from '../media/audioContext';
 import { setOnSeeked } from '../media/registry';
@@ -39,7 +39,13 @@ export function Preview(): React.ReactElement {
     if (!ctx) return;
     let raf = 0;
     let last = performance.now();
-    const draw = () => renderFrame(ctx, stateRef.current.clips, timeRef.current);
+    const dimsOf = () => projectDims(stateRef.current.aspect);
+    const draw = () => {
+      const { width, height } = dimsOf();
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
+      renderFrame(ctx, stateRef.current.clips, timeRef.current, width, height);
+    };
     const loop = (ts: number) => {
       const dt = Math.min((ts - last) / 1000, 0.1);
       last = ts;
@@ -89,8 +95,6 @@ export function Preview(): React.ReactElement {
     <div className="preview-pane">
       <canvas
         ref={canvasRef}
-        width={PROJECT_WIDTH}
-        height={PROJECT_HEIGHT}
         className={selectedText ? 'preview-canvas text-drag' : 'preview-canvas'}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}

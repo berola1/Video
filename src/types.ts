@@ -75,6 +75,19 @@ export interface Track {
   label: string;
 }
 
+export type Aspect = '16:9' | '9:16' | '1:1';
+
+export function projectDims(aspect: Aspect): { width: number; height: number } {
+  switch (aspect) {
+    case '9:16':
+      return { width: 720, height: 1280 };
+    case '1:1':
+      return { width: 960, height: 960 };
+    default:
+      return { width: 1280, height: 720 };
+  }
+}
+
 export interface EditorState {
   assets: AssetMeta[];
   tracks: Track[];
@@ -84,6 +97,7 @@ export interface EditorState {
   selectedId: string | null;
   exporting: boolean;
   exportProgress: number;
+  aspect: Aspect;
 }
 
 export const PROJECT_WIDTH = 1280;

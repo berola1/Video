@@ -1,4 +1,4 @@
-import { EditorState, PROJECT_HEIGHT, PROJECT_WIDTH, projectDuration } from '../types';
+import { EditorState, projectDims, projectDuration } from '../types';
 import { allElements } from '../media/registry';
 import { getSharedAudioContext, sourceFor } from '../media/audioContext';
 import { pauseAllMedia, renderFrame, syncMedia } from './render';
@@ -11,9 +11,10 @@ export async function exportTimeline(
   if (duration <= 0) throw new Error('Timeline ist leer.');
   pauseAllMedia(state.clips);
 
+  const { width: W, height: H } = projectDims(state.aspect);
   const canvas = document.createElement('canvas');
-  canvas.width = PROJECT_WIDTH;
-  canvas.height = PROJECT_HEIGHT;
+  canvas.width = W;
+  canvas.height = H;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas nicht verfügbar.');
 
@@ -60,7 +61,7 @@ export async function exportTimeline(
         resolve();
         return;
       }
-      renderFrame(ctx, state.clips, t);
+      renderFrame(ctx, state.clips, t, W, H);
       syncMedia(state.clips, t, true);
       onProgress(t / duration);
       requestAnimationFrame(step);
@@ -68,7 +69,7 @@ export async function exportTimeline(
     requestAnimationFrame(step);
   });
 
-  renderFrame(ctx, state.clips, Math.max(duration - 0.01, 0));
+  renderFrame(ctx, state.clips, Math.max(duration - 0.01, 0), W, H);
   syncMedia(state.clips, duration, false);
   recorder.stop();
   await stopped;
